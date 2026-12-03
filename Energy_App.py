@@ -18,6 +18,8 @@ from scipy import stats
 import json
 import os
 
+from clustering import clusteriser, projeter_tcac
+
 # ─────────────────────────────────────────────────────────────────────────────
 # UTILITAIRE COULEUR
 # Plotly n'accepte pas les hex à 8 caractères (#rrggbbaa).
@@ -331,22 +333,10 @@ def enrichir(df: pd.DataFrame) -> pd.DataFrame:
     tcac_df["tcac_eolien"] = tcac_df.apply(
         lambda r: tcac(r.eol_now, r.eol_base, nb_ans), axis=1)
 
-    # Classification par cluster
-    nuc_share = df[df["annee"] == an_recente][["pays", "part_nucleaire"]]
-    tcac_df   = tcac_df.merge(nuc_share, on="pays", how="left")
-
-    def classifier(row):
-        # Gérer les NaN dans part_nucleaire
-        nuc = row.get("part_nucleaire")
-        if pd.notna(nuc) and nuc > 40:
-            return "⚛️ Champions Nucléaires"
-        if row["renouv_now"] > 60:
-            return "🌿 Pionniers Verts"
-        if row["carb_now"] > 450:
-            return "🏭 Dépendants Fossiles"
-        return "🔄 En Transition"
-
-    tcac_df["cluster"] = tcac_df.apply(classifier, axis=1)
+    # Classification par clustering K-Means (k choisi par silhouette), cf. clustering.py
+    recent = df[df["annee"] == an_recente][["pays", "intensite_c", "part_renouv", "part_fossile"]]
+    clusters = clusteriser(recent)["affectations"][["pays", "cluster"]]
+    tcac_df = tcac_df.merge(clusters, on="pays", how="left")
 
     df = df.merge(
         tcac_df[["pays", "tcac_solaire", "tcac_eolien", "cluster"]],
@@ -682,6 +672,38 @@ with ong2:
         fig_tc.update_layout(**MISE_EN_PAGE, height=320)
         st.plotly_chart(fig_tc, use_container_width=True)
 
+    # ── Projection 2050 de la production solaire et éolienne au TCAC observé ──
+    st.markdown(
+        "<div class='section-title'>Projection 2050 · Production si le TCAC observé se maintenait</div>",
+        unsafe_allow_html=True,
+    )
+    rec_tc = tranche_recente(df).dropna(subset=["tcac_solaire", "tcac_eolien"])
+    choix = st.selectbox(
+        "Pays", sorted(rec_tc["pays"]), key="proj_tcac_pays",
+        index=sorted(rec_tc["pays"]).index("France") if "France" in set(rec_tc["pays"]) else 0,
+        format_func=lambda p: PAYS_FR.get(p, p),
+    )
+    ligne = rec_tc[rec_tc["pays"] == choix].iloc[0]
+    an0 = int(ligne["annee"])
+    fig_pj = go.Figure()
+    for source, coul in [("solaire", COULEURS["solaire"]), ("eolien", COULEURS["eolien"])]:
+        hist = df[(df["pays"] == choix) & (df["annee"] >= 2010)]
+        fig_pj.add_trace(go.Scatter(x=hist["annee"], y=hist[source], name=f"{source.capitalize()} (observé)",
+                                    line=dict(color=coul)))
+        ann, val = projeter_tcac(ligne[source], ligne[f"tcac_{source}"], an0)
+        fig_pj.add_trace(go.Scatter(x=ann, y=val, line=dict(color=coul, dash="dot"),
+                                    name=f"{source.capitalize()} : TCAC {ligne[f'tcac_{source}']:.1f} %/an"))
+    total = df[(df["pays"] == choix) & (df["annee"] == an0)]["total"].iloc[0]
+    fig_pj.add_hline(y=total, line_dash="dash", line_color="#7a9bb5",
+                     annotation_text=f"Production électrique totale {an0}")
+    fig_pj.update_layout(**MISE_EN_PAGE, height=340, yaxis_title="TWh", yaxis_type="log")
+    st.plotly_chart(fig_pj, use_container_width=True)
+    st.caption(
+        "Scénario tendanciel, pas une prévision : une croissance composée ne peut pas durer "
+        "indéfiniment (saturation du réseau, du foncier, des besoins). Le croisement avec la ligne "
+        "de production totale indique l'année où l'hypothèse cesse d'être physiquement plausible."
+    )
+
     # ── Classement général ──
     st.markdown(
         "<div class='section-title'>Classement Complet · Décarbonateurs les Plus Rapides</div>",
@@ -729,6 +751,37 @@ with ong3:
 
     df_r = tranche_recente(df).dropna(subset=["cluster"]).copy()
     df_r["Pays"] = df_r["pays"].map(PAYS_FR).fillna(df_r["pays"])
+
+    # ── Méthode : K-Means + validation par classification hiérarchique ──
+    res_cl = clusteriser(tranche_recente(df)[["pays", "intensite_c", "part_renouv", "part_fossile"]])
+    with st.expander(
+        f"Méthode · K-Means (k = {res_cl['k']}, choisi par silhouette) "
+        f"et CAH Ward · accord ARI = {res_cl['ari_kmeans_cah']:.2f}"
+    ):
+        st.markdown(
+            "Variables standardisées : **intensité carbone**, **part des renouvelables**, "
+            "**part du fossile** (dernière année disponible). Le nombre de groupes maximise le "
+            "score de silhouette ; la classification hiérarchique (Ward) sert de contrôle : "
+            "un ARI proche de 1 signifie que les deux méthodes trouvent les mêmes groupes."
+        )
+        m1, m2 = st.columns(2)
+        with m1:
+            fig_sil = px.bar(res_cl["silhouettes"], labels={"index": "k", "value": "Silhouette"})
+            fig_sil.update_layout(**MISE_EN_PAGE, height=260, showlegend=False)
+            st.plotly_chart(fig_sil, use_container_width=True)
+        with m2:
+            st.markdown("**Centres des clusters** (unités d'origine)")
+            st.dataframe(res_cl["centres"].rename(columns={
+                "intensite_c": "gCO₂/kWh", "part_renouv": "Renouv. %", "part_fossile": "Fossile %"}),
+                use_container_width=True)
+        import plotly.figure_factory as ff
+        noms = [PAYS_FR.get(p, p) for p in res_cl["labels_pays"]]
+        fig_den = ff.create_dendrogram(
+            np.zeros((len(noms), 1)), labels=noms,
+            linkagefun=lambda _: res_cl["linkage"],
+        )
+        fig_den.update_layout(**MISE_EN_PAGE, height=320)
+        st.plotly_chart(fig_den, use_container_width=True)
 
     # Normalisation en rang percentile
     for col in ["part_renouv", "intensite_c", "vitesse_10a", "tcac_solaire"]:
@@ -1063,8 +1116,11 @@ with ong5:
             n = len(X)
             moy_x = X.mean()
             proj = pente * ann_proj + intercept
-            se_pred = se * np.sqrt(
-                1 / n + (ann_proj - moy_x) ** 2 / np.sum((X - moy_x) ** 2)
+            # Intervalle de prédiction : écart-type des résidus (et non erreur-type de la pente)
+            residus = y_vals - (pente * X + intercept)
+            s_res = np.sqrt(np.sum(residus ** 2) / (n - 2))
+            se_pred = s_res * np.sqrt(
+                1 + 1 / n + (ann_proj - moy_x) ** 2 / np.sum((X - moy_x) ** 2)
             )
             ic = 1.96 * se_pred
             if scen == "🚀 Accéléré (×2)":
