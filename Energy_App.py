@@ -397,7 +397,7 @@ with st.sidebar:
     st.markdown("<div class='section-title'>Scénario de projection</div>", unsafe_allow_html=True)
     scenario = st.selectbox(
         "Scénario",
-        ["📈 Tendance Linéaire", "🚀 Accéléré (×2)", "🎯 Zéro Net 2050", "📉 Stagnation"],
+        ["Tendance Linéaire", "Accéléré (×2)", "Zéro Net 2050", "Stagnation"],
         label_visibility="collapsed",
     )
 
@@ -410,7 +410,7 @@ with st.sidebar:
     )
     if not os.path.exists("owid-energy-data-europe.json"):
         st.info(
-            "💡 Données synthétiques utilisées. "
+            " Données synthétiques utilisées. "
             "Placez `owid-energy-data-europe.json` dans le même dossier "
             "pour utiliser les données OWID réelles."
         )
@@ -453,8 +453,8 @@ def coul_pays_fr(liste):
 # ─────────────────────────────────────────────────────────────────────────────
 ong1, ong2, ong3, ong4, ong5 = st.tabs([
     "⚡ Vue d'Ensemble",
-    "🚀 Vitesse de Transition",
-    "🎯 Clusters de Pays",
+    " Vitesse de Transition",
+    " Clusters de Pays",
     "⚖️ Matrice de Décision",
     "📈 Projections",
 ])
@@ -489,7 +489,7 @@ with ong1:
         with k2:
             f_now = dernier["fossile"] / dernier["total"] * 100
             f_deb = premier["fossile"] / premier["total"] * 100
-            st.metric("🏭 Fossile", f"{f_now:.1f} %", f"{f_now - f_deb:+.1f} pp")
+            st.metric(" Fossile", f"{f_now:.1f} %", f"{f_now - f_deb:+.1f} pp")
         with k3:
             n_now = dernier["nucleaire"] / dernier["total"] * 100
             n_deb = premier["nucleaire"] / premier["total"] * 100
@@ -602,7 +602,7 @@ with ong1:
 # ONGLET 2 · VITESSE DE TRANSITION
 # ═════════════════════════════════════════════════════════════════════════════
 with ong2:
-    st.markdown("# 🚀 Analyse de la Vitesse de Transition")
+    st.markdown("#  Analyse de la Vitesse de Transition")
     st.caption("Qui avance le plus vite ? Mesure du rythme de décarbonation par pays.")
 
     df_sel = filtrer(df, pays_sel, plage).copy()
@@ -744,7 +744,7 @@ with ong2:
 # ONGLET 3 · CLUSTERS DE PAYS
 # ═════════════════════════════════════════════════════════════════════════════
 with ong3:
-    st.markdown("# 🎯 Intelligence par Clusters de Pays")
+    st.markdown("#  Intelligence par Clusters de Pays")
     st.caption(
         "Regroupement basé sur les données · normalisé en percentiles pour une comparaison équitable"
     )
@@ -1123,9 +1123,9 @@ with ong5:
                 1 + 1 / n + (ann_proj - moy_x) ** 2 / np.sum((X - moy_x) ** 2)
             )
             ic = 1.96 * se_pred
-            if scen == "🚀 Accéléré (×2)":
+            if scen == " Accéléré (×2)":
                 proj = y_vals[-1] + pente * 2 * (ann_proj - X[-1])
-            elif scen == "🎯 Zéro Net 2050":
+            elif scen == " Zéro Net 2050":
                 proj = np.maximum(0, y_vals[-1] * (1 - (ann_proj - X[-1]) / (2050 - X[-1])))
             elif scen == "📉 Stagnation":
                 proj = np.full_like(ann_proj, y_vals[-1])
@@ -1255,10 +1255,10 @@ with ong5:
             pente_p, intercept_p, _, _, _ = stats.linregress(Xp, yp)
             ann_proj  = np.arange(Xp[-1], 2051)
             val_proj  = np.minimum(100, np.maximum(0, pente_p * ann_proj + intercept_p))
-            if scenario == "🚀 Accéléré (×2)":
+            if scenario == " Accéléré (×2)":
                 val_proj = np.minimum(100, np.maximum(
                     0, yp[-1] + pente_p * 2 * (ann_proj - Xp[-1])))
-            elif scenario == "🎯 Zéro Net 2050":
+            elif scenario == " Zéro Net 2050":
                 val_proj = np.minimum(
                     100, yp[-1] + (100 - yp[-1]) * (ann_proj - Xp[-1]) / (2050 - Xp[-1]))
             coul = COULEURS_PAYS.get(pays, "#ffffff")
