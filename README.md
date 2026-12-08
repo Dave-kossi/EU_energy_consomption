@@ -4,19 +4,19 @@ Un tableau de bord interactif pour analyser la transition énergétique en Europ
 
 ## 🌟 Fonctionnalités Principales
 
-### 📊 Vue d'Ensemble
+###  Vue d'Ensemble
 - **Mix énergétique européen** : Répartition des sources d'énergie (fossiles, nucléaires, renouvelables)
 - **Évolution temporelle** : Suivi des parts de renouvelables, fossiles et nucléaires
 - **Comparaison par pays** : Analyse des pays sélectionnés sur une période donnée
 - **Indicateurs clés** : Métriques essentielles avec deltas de progression
 
-### 🚀 Analyse de la Vitesse de Transition
+###  Analyse de la Vitesse de Transition
 - **Vitesse glissante sur 10 ans** : Mesure du rythme de décarbonation (points de pourcentage/an)
 - **TCAC solaire et éolien** : Taux de croissance annuel composé depuis 2010
 - **Classement des décarbonateurs** : Pays les plus rapides dans leur transition
 - **Corrélations** : Liens entre vitesse de transition et intensité carbone
 
-### 🎯 Intelligence par Clusters de Pays
+###  Intelligence par Clusters de Pays
 - **Classification automatique** : Regroupement des pays par profil énergétique
   - 🌿 Pionniers Verts : >60% renouvelables
   - ⚛️ Champions Nucléaires : >40% nucléaire
